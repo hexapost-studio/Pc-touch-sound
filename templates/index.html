@@ -115,6 +115,17 @@
                         </label>
                     </div>
 
+                    <div class="flex items-center justify-between p-5 bg-blue-500/5 rounded-3xl border border-blue-500/20">
+                        <div class="flex flex-col">
+                            <span class="text-blue-400 font-black text-sm tracking-tighter">AUTO-GROW</span>
+                            <span class="text-[10px] text-blue-500/60 uppercase font-bold">Nouveaux sons au démarrage</span>
+                        </div>
+                        <label class="relative inline-flex items-center cursor-pointer">
+                            <input type="checkbox" id="grow-toggle" class="sr-only peer" onchange="updateConfig()">
+                            <div class="w-14 h-7 bg-slate-800 rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-1 after:left-1 after:bg-slate-400 after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600 peer-checked:after:bg-white"></div>
+                        </label>
+                    </div>
+
                     <div class="space-y-6">
                         <div>
                             <label class="text-xs font-black text-slate-500 uppercase mb-2 block">Périphérique d'entrée</label>
@@ -261,6 +272,7 @@
         });
 
         socket.on('error', (data) => notify(data.message, "error"));
+        socket.on('status', (data) => notify(data.message, "info"));
 
         socket.on('volume', (data) => {
             if(currentTab !== 'monitor') return;
@@ -318,6 +330,7 @@
                 document.getElementById('seuil-range').value = config.seuil_facteur;
                 document.getElementById('seuil-val').innerText = config.seuil_facteur.toFixed(1);
                 document.getElementById('troll-toggle').checked = config.troll_mode;
+                document.getElementById('grow-toggle').checked = config.auto_grow;
                 document.getElementById('device-select').value = config.device_index || "";
                 document.getElementById('pack-select').value = config.pack_actif;
                 document.getElementById('gain-range').value = (config.master_gain || 1.0) * 100;
@@ -343,6 +356,7 @@
         async function updateConfig() {
             config.seuil_facteur = parseFloat(document.getElementById('seuil-range').value);
             config.troll_mode = document.getElementById('troll-toggle').checked;
+            config.auto_grow = document.getElementById('grow-toggle').checked;
             config.pack_actif = document.getElementById('pack-select').value;
             config.device_index = document.getElementById('device-select').value ? parseInt(document.getElementById('device-select').value) : null;
             config.master_gain = parseFloat(document.getElementById('gain-range').value) / 100;
