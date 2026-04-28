@@ -6,6 +6,7 @@ import random
 import logging
 import threading
 import requests
+import re
 import numpy as np
 import sounddevice as sd
 import soundfile as sf
@@ -82,13 +83,24 @@ class AudioEngine:
             for f in files:
                 if f in ignored: continue
                 if '.' in f and f.rsplit('.', 1)[1].lower() in ALLOWED_EXTENSIONS:
+                    path = os.path.join(root, f)
                     try:
-                        data, sr = sf.read(os.path.join(root, f))
-                        if len(data.shape) > 1: data = data[:, 0]
-                        son = {'nom': f, 'data': data, 'sr': sr, 'pack': pack}
-                        new_packs[pack].append(son)
-                        new_packs["Tous"].append(son)
-                    except: pass
+                        # Vérifier si le fichier est lisible avant de charger
+                        info = sf.info(path)
+                        if info.duration > 0:
+                            data, sr = sf.read(path)
+                            if len(data.shape) > 1: data = data[:, 0]
+                            
+                            # Limiter la durée
+                            duree_max = self.config.get('duree_max_son', 10.0)
+                            if info.duration > duree_max:
+                                data = data[:int(duree_max * sr)]
+                                
+                            son = {'nom': f, 'data': data, 'sr': sr, 'pack': pack}
+                            new_packs[pack].append(son)
+                            new_packs["Tous"].append(son)
+                    except Exception as e:
+                        logger.debug(f"Fichier {f} illisible: {e}")
         self.packs = new_packs
         self.playlist = []
         logger.info(f"Scan terminé. {len(self.packs['Tous'])} sons chargés.")
@@ -113,25 +125,34 @@ class AudioEngine:
             for inst in instants:
                 if downloaded_count >= 4: break
                 
-                # Extraire slug via le lien
                 link = inst.find('a', class_='instant-link')
-                if not link: continue
-                slug = link['href'].split('/')[-2]
+                btn_div = inst.find('div', class_='small-button')
+                if not link or not btn_div: continue
+                
+                # Extraire l'URL MP3 exacte depuis l'attribut onmouseenter
+                match = re.search(r"play\('(.+?)'\)", btn_div.get('onmouseenter', ''))
+                if not match: continue
+                
+                mp3_url = "https://www.myinstants.com" + match.group(1)
+                slug = mp3_url.split('/')[-1].replace('.mp3', '')
                 
                 if slug in history: continue
                 
-                # Téléchargement
-                mp3_url = f"https://www.myinstants.com/media/sounds/{slug}.mp3"
                 try:
-                    mp3_data = requests.get(mp3_url, headers=headers, timeout=5).content
-                    filename = secure_filename(link.text.strip()) + ".mp3"
-                    with open(os.path.join(dest, filename), 'wb') as f:
-                        f.write(mp3_data)
-                    
-                    history.append(slug)
-                    downloaded_count += 1
-                    logger.info(f"Auto-Grow: Ajouté '{link.text.strip()}'")
-                except: continue
+                    r_mp3 = requests.get(mp3_url, headers=headers, timeout=5)
+                    if r_mp3.status_code == 200 and len(r_mp3.content) > 2000:
+                        filename = secure_filename(link.text.strip()) + ".mp3"
+                        with open(os.path.join(dest, filename), 'wb') as f:
+                            f.write(r_mp3.content)
+                        
+                        history.append(slug)
+                        downloaded_count += 1
+                        logger.info(f"Auto-Grow: Ajouté '{link.text.strip()}' ({slug})")
+                    else:
+                        logger.warning(f"Auto-Grow: Échec téléchargement pour {slug}")
+                except Exception as e:
+                    logger.debug(f"Erreur téléchargement {slug}: {e}")
+                    continue
                 
             if downloaded_count > 0:
                 self.config['downloaded_slugs'] = history
