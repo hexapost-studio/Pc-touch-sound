@@ -17,7 +17,8 @@ DEFAULT_CONFIG = {
     "duree_ecoute": 0.1,
     "freq_echantillonnage": 44100,
     "delai_anti_rebond": 1.5,
-    "duree_max_son": 2.0
+    "duree_max_son": 2.0,
+    "troll_mode": False
 }
 
 def load_config():
@@ -96,8 +97,19 @@ class AudioEngine:
                 random.shuffle(self.playlist)
             
             son = self.playlist.pop(0)
-            self.temps_fin_lecture = maintenant + (len(son['data']) / son['sr'])
-            sd.play(son['data'], samplerate=son['sr'])
+            
+            data = son['data'].copy()
+            sr = son['sr']
+            
+            # JUICE: Troll Mode Effects
+            if self.config.get('troll_mode'):
+                # Random volume (entre 50% et 200%)
+                data *= random.uniform(0.5, 2.0)
+                # Pitch shift aléatoire (changeant le sample rate)
+                sr = int(sr * random.uniform(0.8, 1.2))
+            
+            self.temps_fin_lecture = maintenant + (len(data) / sr)
+            sd.play(data, samplerate=sr)
             
             if self.socketio:
                 self.socketio.emit('detection', {'nom': son['nom'], 'niveau': float(self.dernier_niveau)})

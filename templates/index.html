@@ -9,10 +9,33 @@
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&display=swap" rel="stylesheet">
     <style>
-        body { font-family: 'Outfit', sans-serif; background-color: #0f172a; color: #f8fafc; }
+        body { font-family: 'Outfit', sans-serif; background-color: #0f172a; color: #f8fafc; transition: background 0.1s; overflow-x: hidden; }
         .glass { background: rgba(30, 41, 59, 0.7); backdrop-filter: blur(12px); border: 1px solid rgba(255,255,255,0.1); }
         .glow-blue { box-shadow: 0 0 20px rgba(56, 189, 248, 0.2); }
-        .progress-bar { transition: width 0.1s ease-out; }
+        .progress-bar { transition: width 0.05s ease-out; }
+        
+        @keyframes shake {
+            0% { transform: translate(1px, 1px) rotate(0deg); }
+            10% { transform: translate(-1px, -2px) rotate(-1deg); }
+            20% { transform: translate(-3px, 0px) rotate(1deg); }
+            30% { transform: translate(3px, 2px) rotate(0deg); }
+            40% { transform: translate(1px, -1px) rotate(1deg); }
+            50% { transform: translate(-1px, 2px) rotate(-1deg); }
+            60% { transform: translate(-3px, 1px) rotate(0deg); }
+            70% { transform: translate(3px, 1px) rotate(-1deg); }
+            80% { transform: translate(-1px, -1px) rotate(1deg); }
+            90% { transform: translate(1px, 2px) rotate(0deg); }
+            100% { transform: translate(1px, -2px) rotate(-1deg); }
+        }
+        .shake { animation: shake 0.5s; }
+        .flash { background-color: #ef4444 !important; }
+        
+        .troll-active { animation: pulse 2s infinite; }
+        @keyframes pulse {
+            0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.4); }
+            70% { box-shadow: 0 0 0 20px rgba(239, 68, 68, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+        }
     </style>
 </head>
 <body class="p-6 md:p-12 min-h-screen">
@@ -58,6 +81,14 @@
                     </h2>
                     
                     <div class="space-y-4">
+                        <div class="flex items-center justify-between p-4 glass rounded-2xl border-red-500/30">
+                            <span class="text-sm font-bold text-red-400">TROLL MODE</span>
+                            <label class="relative inline-flex items-center cursor-pointer">
+                                <input type="checkbox" id="troll-toggle" class="sr-only peer">
+                                <div class="w-11 h-6 bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-red-600"></div>
+                            </label>
+                        </div>
+
                         <div>
                             <label class="text-xs text-slate-400 uppercase tracking-wider font-bold">Sensibilité (Facteur)</label>
                             <input type="range" id="seuil-range" min="2" max="50" step="0.5" class="w-full h-2 bg-slate-800 rounded-lg appearance-none cursor-pointer mt-2">
@@ -68,22 +99,17 @@
                             </div>
                         </div>
 
-                        <div>
-                            <label class="text-xs text-slate-400 uppercase tracking-wider font-bold">Délai Anti-rebond (s)</label>
-                            <input type="number" id="delai-input" step="0.1" class="w-full bg-slate-800 border border-slate-700 rounded-xl p-2 mt-2 text-sm focus:outline-none focus:border-blue-500">
-                        </div>
-
                         <div class="pt-4 flex gap-2">
                             <button onclick="calibrate()" class="flex-1 bg-blue-600 hover:bg-blue-500 text-white font-bold py-3 rounded-2xl transition-all shadow-lg shadow-blue-900/20 active:scale-95">Calibrer</button>
-                            <button onclick="reloadSounds()" class="p-3 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-2xl transition-all">
-                                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
+                            <button onclick="toggleStealth()" id="stealth-btn" class="p-3 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-2xl transition-all">
+                                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path></svg>
                             </button>
                         </div>
                     </div>
                 </div>
 
                 <!-- Last detection -->
-                <div id="detection-card" class="glass rounded-3xl p-6 hidden animate-bounce">
+                <div id="detection-card" class="glass rounded-3xl p-6 hidden">
                     <h2 class="text-xs text-slate-400 uppercase tracking-wider font-bold mb-2">Dernière Détection</h2>
                     <p id="det-name" class="text-xl font-bold text-indigo-400 truncate">Sons générés...</p>
                     <p id="det-level" class="text-xs text-slate-500 font-mono mt-1">Niveau: 0.00</p>
@@ -91,6 +117,8 @@
             </div>
         </div>
     </div>
+
+    <canvas id="particles" class="fixed inset-0 pointer-events-none z-50"></canvas>
 
     <script>
         const socket = io();
@@ -154,8 +182,56 @@
             document.getElementById('det-name').innerText = data.nom;
             document.getElementById('det-level').innerText = 'Niveau: ' + data.niveau.toFixed(5);
             
-            setTimeout(() => card.classList.remove('animate-bounce'), 1000);
+            // JUICE: Shake & Flash
+            if (document.getElementById('troll-toggle').checked) {
+                document.body.classList.add('shake', 'flash');
+                createParticles();
+                setTimeout(() => document.body.classList.remove('shake', 'flash'), 500);
+            }
         });
+
+        // JUICE: Particle System
+        const canvas = document.getElementById('particles');
+        const pctx = canvas.getContext('2d');
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+
+        function createParticles() {
+            const colors = ['#38bdf8', '#818cf8', '#f472b6', '#fbbf24'];
+            for(let i=0; i<30; i++) {
+                particles.push({
+                    x: window.innerWidth / 2,
+                    y: window.innerHeight / 2,
+                    vx: (Math.random() - 0.5) * 20,
+                    vy: (Math.random() - 0.5) * 20,
+                    size: Math.random() * 8 + 2,
+                    color: colors[Math.floor(Math.random() * colors.length)],
+                    life: 1
+                });
+            }
+        }
+
+        let particles = [];
+        function updateParticles() {
+            pctx.clearRect(0, 0, canvas.width, canvas.height);
+            particles.forEach((p, i) => {
+                p.x += p.vx; p.y += p.vy; p.life -= 0.02;
+                if(p.life <= 0) particles.splice(i, 1);
+                pctx.fillStyle = p.color;
+                pctx.globalAlpha = p.life;
+                pctx.beginPath();
+                pctx.arc(p.x, p.y, p.size, 0, Math.PI*2);
+                pctx.fill();
+            });
+            requestAnimationFrame(updateParticles);
+        }
+        updateParticles();
+
+        function toggleStealth() {
+            document.body.style.opacity = document.body.style.opacity === '0.05' ? '1' : '0.05';
+            const btn = document.getElementById('stealth-btn');
+            btn.classList.toggle('bg-blue-600');
+        }
 
         // API calls
         async function fetchConfig() {
@@ -163,12 +239,12 @@
             config = await res.json();
             document.getElementById('seuil-range').value = config.seuil_facteur;
             document.getElementById('seuil-val').innerText = config.seuil_facteur;
-            document.getElementById('delai-input').value = config.delai_anti_rebond;
+            document.getElementById('troll-toggle').checked = config.troll_mode;
         }
 
         async function updateConfig() {
             config.seuil_facteur = parseFloat(document.getElementById('seuil-range').value);
-            config.delai_anti_rebond = parseFloat(document.getElementById('delai-input').value);
+            config.troll_mode = document.getElementById('troll-toggle').checked;
             document.getElementById('seuil-val').innerText = config.seuil_facteur;
             
             await fetch('/api/config', {
@@ -177,6 +253,8 @@
                 body: JSON.stringify(config)
             });
         }
+
+        document.getElementById('troll-toggle').onchange = updateConfig;
 
         async function calibrate() {
             await fetch('/api/calibrate', { method: 'POST' });
