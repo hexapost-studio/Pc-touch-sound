@@ -1,16 +1,18 @@
-# PC Touch Sound
+# PC Touch Sound 🔊
 
-Un programme Python qui surveille le microphone de votre PC et déclenche un son dès qu'un choc ou une tape est détecté sur le boîtier.
+Un programme Python ultra-moderne qui surveille le microphone de votre PC et déclenche un son dès qu'un choc ou une tape est détecté sur le boîtier.
 
-## Fonctionnalités
-- Détection de pics sonores (chocs/tapes) via le microphone.
-- Calibration automatique du bruit ambiant au démarrage.
-- Playlist intelligente (mélange aléatoire) : tous les sons sont joués avant de recommencer un cycle.
-- Tronquage automatique des sons trop longs (max 2 secondes).
-- Ignore le microphone pendant la lecture pour éviter les boucles infinies.
-- Chargement des sons en mémoire pour une réactivité instantanée.
+## 🚀 Amélioration "Drastique" : Web Dashboard
+Cette version inclut un tableau de bord complet accessible via votre navigateur.
 
-## Installation
+- **Dashboard Web Premium** : Interface moderne (Glassmorphism) pour visualiser le son en temps réel.
+- **Réglage Dynamique** : Ajustez la sensibilité et le délai sans redémarrer le script.
+- **Calibration Live** : Relancez la calibration du bruit ambiant d'un simple clic.
+- **Visualisation Graphique** : Graphique temps réel du niveau sonore et du seuil.
+- **Playlist intelligente** : Mélange aléatoire garantissant que tous les sons sont joués.
+- **Optimisé** : Chargement en mémoire et tronquage automatique (max 2s).
+
+## 🛠 Installation
 
 1. Clonez ce dépôt.
 2. Créez un environnement virtuel :
@@ -20,14 +22,18 @@ Un programme Python qui surveille le microphone de votre PC et déclenche un son
    ```
 3. Installez les dépendances :
    ```bash
-   pip install sounddevice numpy soundfile
+   pip install sounddevice numpy soundfile flask flask-socketio eventlet
    ```
 
-## Utilisation
+## 🎮 Utilisation
 
 1. Placez vos fichiers audio (.wav, .mp3) dans le dossier `sons/`.
-2. Lancez le script :
+2. Lancez le serveur :
    ```bash
-   python tap_sounds.py
+   python app.py
    ```
-3. Tapotez légèrement votre PC pour déclencher les sons !
+3. Ouvrez votre navigateur sur **http://localhost:5001**.
+4. Tapotez votre PC et admirez le résultat sur le dashboard !
+
+---
+Développé avec ❤️ par Antigravity.
