@@ -90,6 +90,13 @@
 
                     <div class="space-y-6">
                         <div>
+                            <label class="text-xs font-black text-slate-500 uppercase mb-2 block">Périphérique d'entrée</label>
+                            <select id="device-select" onchange="updateConfig()" class="w-full bg-slate-900 border border-slate-800 rounded-2xl px-4 py-3 text-sm focus:outline-none focus:border-indigo-500 transition-all text-indigo-400 font-bold">
+                                <option value="">Auto-sélection</option>
+                            </select>
+                        </div>
+
+                        <div>
                             <label class="text-xs font-black text-slate-500 uppercase mb-2 block">Pack de sons actif</label>
                             <select id="pack-select" onchange="updateConfig()" class="w-full bg-slate-900 border border-slate-800 rounded-2xl px-4 py-3 text-sm focus:outline-none focus:border-blue-500 transition-all text-blue-400 font-bold">
                                 <option value="Tous">Tous les sons</option>
@@ -217,6 +224,18 @@
         }
 
         // Socket logic
+        socket.on('connect', () => {
+            console.log("Connecté au serveur audio.");
+            document.getElementById('status-dot').className = "h-2 w-2 rounded-full bg-green-500 animate-pulse";
+        });
+
+        socket.on('disconnect', () => {
+            document.getElementById('status-dot').className = "h-2 w-2 rounded-full bg-red-500";
+            notify("Déconnecté du serveur.", "error");
+        });
+
+        socket.on('error', (data) => notify(data.message, "error"));
+
         socket.on('volume', (data) => {
             if(currentTab !== 'monitor') return;
             const level = data.level;
@@ -252,14 +271,27 @@
 
         // API logic
         async function fetchConfig() {
-            const res = await fetch('/api/config');
-            config = await res.json();
-            document.getElementById('seuil-range').value = config.seuil_facteur;
-            document.getElementById('seuil-val').innerText = config.seuil_facteur.toFixed(1);
-            document.getElementById('troll-toggle').checked = config.troll_mode;
-            
-            await loadPacks();
-            document.getElementById('pack-select').value = config.pack_actif;
+            try {
+                const res = await fetch('/api/config');
+                config = await res.json();
+                
+                await loadDevices();
+                await loadPacks();
+                
+                document.getElementById('seuil-range').value = config.seuil_facteur;
+                document.getElementById('seuil-val').innerText = config.seuil_facteur.toFixed(1);
+                document.getElementById('troll-toggle').checked = config.troll_mode;
+                document.getElementById('device-select').value = config.device_index || "";
+                document.getElementById('pack-select').value = config.pack_actif;
+            } catch(e) { notify("Impossible de charger la config.", "error"); }
+        }
+
+        async function loadDevices() {
+            const res = await fetch('/api/devices');
+            const devices = await res.json();
+            const select = document.getElementById('device-select');
+            select.innerHTML = '<option value="">Par défaut</option>' + 
+                devices.map(d => `<option value="${d.index}">${d.name}</option>`).join('');
         }
 
         async function loadPacks() {
@@ -273,6 +305,7 @@
             config.seuil_facteur = parseFloat(document.getElementById('seuil-range').value);
             config.troll_mode = document.getElementById('troll-toggle').checked;
             config.pack_actif = document.getElementById('pack-select').value;
+            config.device_index = document.getElementById('device-select').value ? parseInt(document.getElementById('device-select').value) : null;
             
             document.getElementById('seuil-val').innerText = config.seuil_facteur.toFixed(1);
             await fetch('/api/config', {
@@ -280,6 +313,15 @@
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(config)
             });
+            if(config.device_index !== null) notify("Microphone changé. Redémarrage du moteur...", "info");
+        }
+
+        function notify(msg, type="info") {
+            const container = document.createElement('div');
+            container.className = `fixed bottom-10 right-10 px-6 py-4 rounded-2xl glass border font-bold text-sm animate-bounce z-[100] ${type === 'error' ? 'text-red-400 border-red-500/50' : 'text-blue-400 border-blue-500/50'}`;
+            container.innerText = msg;
+            document.body.appendChild(container);
+            setTimeout(() => container.remove(), 4000);
         }
 
         async function calibrate() {
