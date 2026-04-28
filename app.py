@@ -7,7 +7,7 @@ import time
 import threading
 import json
 import requests
-from flask import Flask, render_template, request, jsonify, send_from_directory
+from flask import Flask, render_template, request, jsonify
 from flask_socketio import SocketIO
 from werkzeug.utils import secure_filename
 
@@ -21,7 +21,8 @@ DEFAULT_CONFIG = {
     "seuil_facteur": 15.0,
     "delai_anti_rebond": 1.5,
     "duree_max_son": 2.0,
-    "troll_mode": False
+    "troll_mode": False,
+    "pack_actif": "Tous"
 }
 
 def load_config():
@@ -36,12 +37,12 @@ def save_config(config):
     with open(CONFIG_FILE, 'w') as f:
         json.dump(config, f, indent=4)
 
-# --- MOTEUR AUDIO (SINGLETON) ---
+# --- MOTEUR AUDIO ---
 class AudioEngine:
     def __init__(self):
         self.config = load_config()
         self.running = False
-        self.sons_charges = []
+        self.packs = {"Tous": []}
         self.playlist = []
         self.temps_fin_lecture = 0
         self.dernier_declenchement = 0
@@ -49,50 +50,65 @@ class AudioEngine:
         self.seuil = 0.001
         self.socketio = None
 
-    def load_sounds(self):
-        self.sons_charges = []
-        if not os.path.exists(SONS_DIR):
-            os.makedirs(SONS_DIR)
+    def scan_packs(self):
+        self.packs = {"Tous": []}
+        if not os.path.exists(SONS_DIR): os.makedirs(SONS_DIR)
         
-        for f in os.listdir(SONS_DIR):
-            if '.' in f and f.rsplit('.', 1)[1].lower() in ALLOWED_EXTENSIONS:
-                chemin = os.path.join(SONS_DIR, f)
-                try:
-                    data, sr = sf.read(chemin)
-                    duree_max = self.config['duree_max_son']
-                    if len(data) / sr > duree_max:
-                        data = data[:int(duree_max * sr)]
-                    self.sons_charges.append({'nom': f, 'data': data, 'sr': sr})
-                except Exception as e:
-                    print(f"Erreur chargement {f}: {e}")
+        # Scanner la racine et les sous-dossiers
+        for root, dirs, files in os.walk(SONS_DIR):
+            rel_path = os.path.relpath(root, SONS_DIR)
+            pack_name = "Racine" if rel_path == "." else rel_path
+            
+            if pack_name not in self.packs:
+                self.packs[pack_name] = []
+                
+            for f in files:
+                if '.' in f and f.rsplit('.', 1)[1].lower() in ALLOWED_EXTENSIONS:
+                    chemin = os.path.join(root, f)
+                    try:
+                        data, sr = sf.read(chemin)
+                        duree_max = self.config['duree_max_son']
+                        if len(data) / sr > duree_max:
+                            data = data[:int(duree_max * sr)]
+                        
+                        son_obj = {'nom': f, 'data': data, 'sr': sr, 'pack': pack_name}
+                        self.packs[pack_name].append(son_obj)
+                        self.packs["Tous"].append(son_obj)
+                    except Exception as e:
+                        print(f"Erreur chargement {f}: {e}")
         self.playlist = []
-        return len(self.sons_charges)
 
     def calibrate(self):
         fs = 44100
-        rec = sd.rec(int(2 * fs), samplerate=fs, channels=1, dtype='float32')
-        sd.wait()
-        self.bruit_ambiant = np.sqrt(np.mean(rec**2))
-        self.seuil = self.bruit_ambiant * self.config['seuil_facteur']
-        if self.socketio:
-            self.socketio.emit('status', {'message': f'Calibration terminée. Seuil: {self.seuil:.5f}'})
+        try:
+            rec = sd.rec(int(2 * fs), samplerate=fs, channels=1, dtype='float32')
+            sd.wait()
+            self.bruit_ambiant = np.sqrt(np.mean(rec**2))
+            self.seuil = self.bruit_ambiant * self.config['seuil_facteur']
+        except Exception as e:
+            print(f"Erreur calibration: {e}")
 
     def callback(self, indata, frames, time_info, status):
         if not self.running: return
         maintenant = time.time()
         niveau = np.sqrt(np.mean(indata**2))
         
-        if self.socketio and random.random() < 0.2:
+        if self.socketio and random.random() < 0.15:
             self.socketio.emit('volume', {'level': float(niveau), 'seuil': float(self.seuil)})
 
         if maintenant < self.temps_fin_lecture: return
 
         if niveau > self.seuil and (maintenant - self.dernier_declenchement) > self.config['delai_anti_rebond']:
             self.dernier_declenchement = maintenant
-            if not self.sons_charges: return
+            
+            # Récupérer les sons du pack actif
+            active_pack = self.config.get('pack_actif', 'Tous')
+            sons_disponibles = self.packs.get(active_pack, self.packs["Tous"])
+            
+            if not sons_disponibles: return
 
             if not self.playlist:
-                self.playlist = list(self.sons_charges)
+                self.playlist = list(sons_disponibles)
                 random.shuffle(self.playlist)
             
             son = self.playlist.pop(0)
@@ -100,28 +116,31 @@ class AudioEngine:
             sr = son['sr']
             
             if self.config.get('troll_mode'):
-                data *= random.uniform(0.7, 1.8)
-                sr = int(sr * random.uniform(0.85, 1.15))
+                data *= random.uniform(0.6, 2.0)
+                sr = int(sr * random.uniform(0.8, 1.2))
             
             self.temps_fin_lecture = maintenant + (len(data) / sr)
             sd.play(data, samplerate=sr)
             
             if self.socketio:
-                self.socketio.emit('detection', {'nom': son['nom'], 'niveau': float(niveau)})
+                self.socketio.emit('detection', {'nom': son['nom'], 'pack': son['pack'], 'niveau': float(niveau)})
 
     def run(self):
-        self.load_sounds()
+        self.scan_packs()
         self.calibrate()
         self.running = True
-        with sd.InputStream(callback=self.callback, channels=1, samplerate=44100, blocksize=4410):
-            while self.running:
-                sd.sleep(100)
+        try:
+            with sd.InputStream(callback=self.callback, channels=1, samplerate=44100, blocksize=4410):
+                while self.running:
+                    sd.sleep(100)
+        except Exception as e:
+            print(f"Erreur flux audio: {e}")
 
 engine = AudioEngine()
 
-# --- ROUTES API ---
+# --- SERVEUR WEB ---
 app = Flask(__name__)
-socketio = SocketIO(app, cors_allowed_origins="*")
+socketio = SocketIO(app, cors_allowed_origins="*", async_mode='gevent')
 engine.socketio = socketio
 
 @app.route('/')
@@ -134,56 +153,23 @@ def handle_config():
         engine.config.update(request.json)
         save_config(engine.config)
         engine.seuil = engine.bruit_ambiant * engine.config['seuil_facteur']
+        engine.playlist = [] # Reset playlist on config change
         return jsonify({"status": "ok"})
     return jsonify(engine.config)
+
+@app.route('/api/packs', methods=['GET'])
+def list_packs():
+    return jsonify(list(engine.packs.keys()))
 
 @app.route('/api/calibrate', methods=['POST'])
 def api_calibrate():
     threading.Thread(target=engine.calibrate, daemon=True).start()
     return jsonify({"status": "started"})
 
-@app.route('/api/sounds', methods=['GET'])
-def list_sounds():
-    files = [f for f in os.listdir(SONS_DIR) if '.' in f and f.rsplit('.', 1)[1].lower() in ALLOWED_EXTENSIONS]
-    return jsonify(files)
-
-@app.route('/api/upload', methods=['POST'])
-def upload_file():
-    if 'file' not in request.files: return jsonify({"error": "No file"}), 400
-    file = request.files['file']
-    if file.filename == '': return jsonify({"error": "No filename"}), 400
-    if file:
-        filename = secure_filename(file.filename)
-        file.save(os.path.join(SONS_DIR, filename))
-        engine.load_sounds()
-        return jsonify({"status": "uploaded", "filename": filename})
-
-@app.route('/api/search', methods=['GET'])
-def search_sounds():
-    query = request.args.get('q', 'nani')
-    # Proxy vers myinstants-api (ou alternative si besoin)
-    try:
-        r = requests.get(f"https://myinstants-api.vercel.app/search?q={query}", timeout=5)
-        return r.content, r.status_code, r.headers.items()
-    except:
-        return jsonify({"results": []})
-
-@app.route('/api/import', methods=['POST'])
-def import_sound():
-    data = request.json
-    url = data.get('url')
-    name = secure_filename(data.get('name', 'imported_sound.mp3'))
-    if not url: return jsonify({"error": "No URL"}), 400
-    
-    try:
-        r = requests.get(url, stream=True)
-        with open(os.path.join(SONS_DIR, name), 'wb') as f:
-            for chunk in r.iter_content(chunk_size=8192):
-                f.write(chunk)
-        engine.load_sounds()
-        return jsonify({"status": "imported", "name": name})
-    except Exception as e:
-        return jsonify({"error": str(e)}), 500
+@app.route('/api/reload', methods=['POST'])
+def api_reload():
+    engine.scan_packs()
+    return jsonify({"packs": list(engine.packs.keys())})
 
 if __name__ == '__main__':
     threading.Thread(target=engine.run, daemon=True).start()

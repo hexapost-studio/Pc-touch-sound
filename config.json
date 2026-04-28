@@ -1,0 +1,6 @@
+{
+    "seuil_facteur": 15,
+    "delai_anti_rebond": 1.5,
+    "duree_max_son": 2,
+    "troll_mode": false
+}

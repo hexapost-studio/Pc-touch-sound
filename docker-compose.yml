@@ -1,0 +1,9 @@
+services:
+  app:
+    build: .
+    network_mode: host
+    privileged: true
+    volumes:
+      - .:/app
+    environment:
+      - PYTHONUNBUFFERED=1

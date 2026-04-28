@@ -90,6 +90,13 @@
 
                     <div class="space-y-6">
                         <div>
+                            <label class="text-xs font-black text-slate-500 uppercase mb-2 block">Pack de sons actif</label>
+                            <select id="pack-select" onchange="updateConfig()" class="w-full bg-slate-900 border border-slate-800 rounded-2xl px-4 py-3 text-sm focus:outline-none focus:border-blue-500 transition-all text-blue-400 font-bold">
+                                <option value="Tous">Tous les sons</option>
+                            </select>
+                        </div>
+
+                        <div>
                             <div class="flex justify-between mb-2">
                                 <label class="text-xs font-black text-slate-500 uppercase">Sensibilité</label>
                                 <span id="seuil-val" class="text-blue-400 font-mono font-bold">15.0</span>
@@ -226,7 +233,7 @@
         socket.on('detection', (data) => {
             const card = document.getElementById('det-card');
             card.classList.remove('hidden');
-            document.getElementById('det-name').innerText = data.nom;
+            document.getElementById('det-name').innerHTML = `${data.nom} <span class="text-[10px] text-slate-500 block">${data.pack}</span>`;
             
             // Log entry
             const log = document.getElementById('event-log');
@@ -243,8 +250,6 @@
             setTimeout(() => document.body.classList.remove('shake', 'flash'), 400);
         });
 
-        socket.on('status', (data) => console.log(data.message));
-
         // API logic
         async function fetchConfig() {
             const res = await fetch('/api/config');
@@ -252,11 +257,23 @@
             document.getElementById('seuil-range').value = config.seuil_facteur;
             document.getElementById('seuil-val').innerText = config.seuil_facteur.toFixed(1);
             document.getElementById('troll-toggle').checked = config.troll_mode;
+            
+            await loadPacks();
+            document.getElementById('pack-select').value = config.pack_actif;
+        }
+
+        async function loadPacks() {
+            const res = await fetch('/api/packs');
+            const packs = await res.json();
+            const select = document.getElementById('pack-select');
+            select.innerHTML = packs.map(p => `<option value="${p}">${p}</option>`).join('');
         }
 
         async function updateConfig() {
             config.seuil_facteur = parseFloat(document.getElementById('seuil-range').value);
             config.troll_mode = document.getElementById('troll-toggle').checked;
+            config.pack_actif = document.getElementById('pack-select').value;
+            
             document.getElementById('seuil-val').innerText = config.seuil_facteur.toFixed(1);
             await fetch('/api/config', {
                 method: 'POST',

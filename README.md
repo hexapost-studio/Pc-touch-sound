@@ -1,39 +1,41 @@
-# PC Touch Sound 🔊
+# PC Touch Sound 🔊 Studio Edition
 
-Un programme Python ultra-moderne qui surveille le microphone de votre PC et déclenche un son dès qu'un choc ou une tape est détecté sur le boîtier.
+Un programme Python ultra-moderne qui transforme votre PC en un instrument de troll ou de soundboard réactif aux chocs physiques.
 
-## 🚀 Amélioration "Drastique" : Web Dashboard
-Cette version inclut un tableau de bord complet accessible via votre navigateur.
+## 🚀 Fonctionnalités "Studio Edition"
 
-- **Dashboard Web Premium** : Interface moderne (Glassmorphism) pour visualiser le son en temps réel.
-- **Réglage Dynamique** : Ajustez la sensibilité et le délai sans redémarrer le script.
-- **Calibration Live** : Relancez la calibration du bruit ambiant d'un simple clic.
-- **Visualisation Graphique** : Graphique temps réel du niveau sonore et du seuil.
-- **Playlist intelligente** : Mélange aléatoire garantissant que tous les sons sont joués.
-- **Optimisé** : Chargement en mémoire et tronquage automatique (max 2s).
+- **Dashboard Web Premium** : Interface moderne (Glassmorphism) pour visualiser le son en temps réel via WebSockets.
+- **Gestion par Packs (Albums)** : Organisez vos sons dans des sous-dossiers (ex: `sons/Anime`, `sons/Memes_FR`). Sélectionnez votre pack actif depuis l'interface.
+- **Troll Mode** : Activez le mode chaos pour des variations aléatoires de volume et de pitch à chaque tape.
+- **Importateur MyInstants** : Recherchez et téléchargez des sons directement depuis le tableau de bord.
+- **Stealth Mode** : Rendez l'interface presque invisible pour une utilisation discrète.
+- **Docker Ready** : Prêt à être déployé dans un conteneur pour une portabilité maximale.
 
-## 🛠 Installation
+## 🛠 Installation Rapide
 
-1. Clonez ce dépôt.
-2. Créez un environnement virtuel :
+1. **Environnement** :
    ```bash
    python3 -m venv venv
    source venv/bin/activate
    ```
-3. Installez les dépendances :
+
+2. **Dépendances** :
    ```bash
-   pip install sounddevice numpy soundfile flask flask-socketio eventlet
+   pip install sounddevice numpy soundfile flask flask-socketio gevent gevent-websocket requests
    ```
 
-## 🎮 Utilisation
-
-1. Placez vos fichiers audio (.wav, .mp3) dans le dossier `sons/`.
-2. Lancez le serveur :
+3. **Lancement** :
    ```bash
    python app.py
    ```
-3. Ouvrez votre navigateur sur **http://localhost:5001**.
-4. Tapotez votre PC et admirez le résultat sur le dashboard !
+
+4. **Accès** : Ouvrez [http://localhost:5001](http://localhost:5001)
+
+## 📁 Structure des dossiers
+- `app.py` : Le cerveau du projet (Audio + Web).
+- `sons/` : Votre bibliothèque audio. Créez des sous-dossiers pour créer de nouveaux "Packs".
+- `templates/` : L'interface utilisateur.
+- `config.json` : Vos réglages sauvegardés.
 
 ---
 Développé avec ❤️ par Antigravity.
