@@ -141,7 +141,7 @@ class AudioEngine:
         except Exception as e:
             logger.error(f"Auto-Grow échoué: {e}")
 
-    def _audio_callback(self, indata, frames, time, status):
+    def _audio_callback(self, indata, frames, time_info, status):
         if not self.running: return
         now = time.time()
         lvl = np.sqrt(np.mean(indata**2))

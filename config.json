@@ -2,5 +2,16 @@
     "seuil_facteur": 15,
     "delai_anti_rebond": 1.5,
     "duree_max_son": 2,
-    "troll_mode": false
+    "master_gain": 1.0,
+    "troll_mode": false,
+    "pack_actif": "Tous",
+    "device_index": null,
+    "ignored_sounds": [],
+    "auto_grow": true,
+    "downloaded_slugs": [
+        "fahhhhhhhhhhhhhh-3525",
+        "67-71609",
+        "pantalon-dauphin-50852",
+        "ton-telephone-est-entrain-de-sonner-67699"
+    ]
 }
