@@ -31,11 +31,17 @@
     <div class="max-w-6xl mx-auto p-4 md:p-10">
         <!-- Header -->
         <header class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-10">
-            <div>
-                <h1 class="text-5xl font-black tracking-tighter bg-clip-text text-transparent bg-gradient-to-br from-white via-blue-400 to-indigo-600">PC TOUCH SOUND</h1>
-                <div class="flex items-center gap-3 mt-2">
-                    <span class="text-slate-500 text-sm font-medium uppercase tracking-widest">Studio Edition v2.0</span>
-                    <div id="status-dot" class="h-2 w-2 rounded-full bg-green-500 animate-pulse"></div>
+            <div class="flex justify-between items-center w-full md:w-auto">
+                <div>
+                    <h1 class="text-5xl font-black tracking-tighter bg-clip-text text-transparent bg-gradient-to-br from-white via-blue-400 to-indigo-600">PC TOUCH SOUND</h1>
+                    <div class="flex items-center gap-3 mt-2">
+                        <span class="text-slate-500 text-sm font-medium uppercase tracking-widest">Studio Edition v2.1</span>
+                        <div id="status-dot" class="h-2 w-2 rounded-full bg-green-500 animate-pulse"></div>
+                    </div>
+                </div>
+                <div id="combo-container" class="hidden flex flex-col items-center animate-bounce md:ml-10">
+                    <span class="text-[10px] font-black text-orange-500 uppercase tracking-widest">Combo</span>
+                    <span id="combo-count" class="text-4xl font-black text-orange-400 italic drop-shadow-[0_0_10px_rgba(251,191,36,0.3)]">x1</span>
                 </div>
             </div>
             
@@ -44,6 +50,28 @@
                 <button onclick="switchTab('library')" id="tab-library" class="pb-2 font-bold text-slate-500 hover:text-slate-300 transition-all">BIBLIOTHÈQUE</button>
             </nav>
         </header>
+
+        <!-- Dynamic Controls Bar -->
+        <div class="mb-8 flex flex-wrap gap-6 items-center glass p-8 rounded-[2rem] border-indigo-500/10">
+            <div class="flex-1 min-w-[250px]">
+                <div class="flex justify-between mb-2">
+                    <label class="text-[10px] font-black text-slate-500 uppercase tracking-widest">Volume Global (Gain)</label>
+                    <span id="gain-val" class="text-indigo-400 font-bold">100%</span>
+                </div>
+                <input type="range" id="gain-range" min="0" max="300" step="5" class="w-full h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-indigo-500" oninput="updateConfig()">
+            </div>
+            <div class="h-12 w-px bg-slate-800 hidden lg:block"></div>
+            <div class="flex gap-10">
+                <div class="flex flex-col">
+                    <span class="text-[10px] font-black text-slate-500 uppercase tracking-widest">Total Tapes</span>
+                    <span id="total-taps" class="text-2xl font-black text-white">0</span>
+                </div>
+                <div class="flex flex-col">
+                    <span class="text-[10px] font-black text-slate-500 uppercase tracking-widest">Sons Chargés</span>
+                    <span id="loaded-count" class="text-2xl font-black text-blue-400">0</span>
+                </div>
+            </div>
+        </div>
 
         <!-- TAB: MONITOR -->
         <main id="section-monitor" class="grid grid-cols-1 lg:grid-cols-3 gap-8">
@@ -68,8 +96,7 @@
                 <div class="glass rounded-[2rem] p-8">
                     <h3 class="text-sm font-bold text-slate-500 uppercase tracking-widest mb-6">Historique des tapes</h3>
                     <div id="event-log" class="space-y-3 max-h-48 overflow-y-auto pr-4">
-                        <!-- Entries added here -->
-                        <p class="text-slate-600 italic text-sm">En attente d'activité...</p>
+                        <p class="text-slate-600 italic text-sm text-center py-4">En attente d'activité...</p>
                     </div>
                 </div>
             </div>
@@ -152,7 +179,7 @@
                     <div class="flex justify-between items-center mb-6">
                         <h2 class="text-xl font-bold flex items-center gap-3">
                             <span class="p-2 bg-blue-500/20 rounded-xl text-blue-400">📁</span>
-                            Sons Locaux
+                            Gestion des Sons
                         </h2>
                         <label class="cursor-pointer bg-slate-800 hover:bg-slate-700 px-4 py-2 rounded-xl text-xs font-bold transition-all">
                             IMPORTER
@@ -160,7 +187,8 @@
                         </label>
                     </div>
                     <div id="local-list" class="grid grid-cols-1 gap-2 max-h-[30rem] overflow-y-auto pr-2">
-                        <!-- Sounds here -->
+                        <!-- Sounds will be loaded here with toggles -->
+                        <p class="text-slate-600 italic text-sm text-center py-10">Chargement de la bibliothèque...</p>
                     </div>
                 </div>
             </div>
@@ -211,7 +239,6 @@
             }
         });
 
-        // Tabs
         function switchTab(tab) {
             currentTab = tab;
             document.getElementById('section-monitor').classList.toggle('hidden', tab !== 'monitor');
@@ -223,7 +250,6 @@
             if(tab === 'library') loadLocalSounds();
         }
 
-        // Socket logic
         socket.on('connect', () => {
             console.log("Connecté au serveur audio.");
             document.getElementById('status-dot').className = "h-2 w-2 rounded-full bg-green-500 animate-pulse";
@@ -252,8 +278,20 @@
         socket.on('detection', (data) => {
             const card = document.getElementById('det-card');
             card.classList.remove('hidden');
-            document.getElementById('det-name').innerHTML = `${data.nom} <span class="text-[10px] text-slate-500 block">${data.pack}</span>`;
+            document.getElementById('det-name').innerHTML = `${data.nom} <span class="text-[10px] text-slate-500 block font-normal mt-1">${data.pack}</span>`;
             
+            // Juice: Combo & Taps
+            document.getElementById('total-taps').innerText = data.total_taps;
+            const combo = document.getElementById('combo-container');
+            if(data.combo > 1) {
+                combo.classList.remove('hidden');
+                document.getElementById('combo-count').innerText = `x${data.combo}`;
+                combo.classList.add('animate-bounce');
+                setTimeout(() => combo.classList.remove('animate-bounce'), 500);
+            } else {
+                combo.classList.add('hidden');
+            }
+
             // Log entry
             const log = document.getElementById('event-log');
             if(log.innerText.includes("attente")) log.innerHTML = "";
@@ -262,14 +300,13 @@
             entry.innerHTML = `<span class="font-bold text-indigo-300 truncate w-2/3">${data.nom}</span><span class="text-slate-500 font-mono">${new Date().toLocaleTimeString()}</span>`;
             log.prepend(entry);
 
-            // JUICE
+            // JUICE: Shake & Flash
             document.body.classList.add('shake');
             if(document.getElementById('troll-toggle').checked) document.body.classList.add('flash');
-            createParticles();
+            createParticles(data.combo);
             setTimeout(() => document.body.classList.remove('shake', 'flash'), 400);
         });
 
-        // API logic
         async function fetchConfig() {
             try {
                 const res = await fetch('/api/config');
@@ -283,6 +320,8 @@
                 document.getElementById('troll-toggle').checked = config.troll_mode;
                 document.getElementById('device-select').value = config.device_index || "";
                 document.getElementById('pack-select').value = config.pack_actif;
+                document.getElementById('gain-range').value = (config.master_gain || 1.0) * 100;
+                document.getElementById('gain-val').innerText = Math.round((config.master_gain || 1.0) * 100) + '%';
             } catch(e) { notify("Impossible de charger la config.", "error"); }
         }
 
@@ -306,14 +345,43 @@
             config.troll_mode = document.getElementById('troll-toggle').checked;
             config.pack_actif = document.getElementById('pack-select').value;
             config.device_index = document.getElementById('device-select').value ? parseInt(document.getElementById('device-select').value) : null;
+            config.master_gain = parseFloat(document.getElementById('gain-range').value) / 100;
             
             document.getElementById('seuil-val').innerText = config.seuil_facteur.toFixed(1);
+            document.getElementById('gain-val').innerText = Math.round(config.master_gain * 100) + '%';
+
             await fetch('/api/config', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(config)
             });
-            if(config.device_index !== null) notify("Microphone changé. Redémarrage du moteur...", "info");
+            if(currentTab === 'library') loadLocalSounds();
+        }
+
+        async function loadLocalSounds() {
+            const res = await fetch('/api/sounds/all');
+            const files = await res.json();
+            document.getElementById('loaded-count').innerText = files.filter(f => f.enabled).length;
+            const list = document.getElementById('local-list');
+            list.innerHTML = files.map(f => `
+                <div class="flex justify-between items-center p-4 bg-slate-900/30 rounded-2xl border ${f.enabled ? 'border-slate-800' : 'border-red-500/20 opacity-50'} hover:border-blue-500/50 transition-all">
+                    <div class="flex flex-col w-3/4">
+                        <span class="text-sm font-bold truncate">${f.nom}</span>
+                        <span class="text-[10px] text-slate-500 uppercase">${f.pack}</span>
+                    </div>
+                    <input type="checkbox" ${f.enabled ? 'checked' : ''} onchange="toggleSound('${f.nom}', this.checked)" class="w-6 h-6 accent-blue-500 cursor-pointer">
+                </div>
+            `).join('');
+        }
+
+        async function toggleSound(name, enabled) {
+            if(!config.ignored_sounds) config.ignored_sounds = [];
+            if(!enabled) {
+                if(!config.ignored_sounds.includes(name)) config.ignored_sounds.push(name);
+            } else {
+                config.ignored_sounds = config.ignored_sounds.filter(s => s !== name);
+            }
+            await updateConfig();
         }
 
         function notify(msg, type="info") {
@@ -326,53 +394,44 @@
 
         async function calibrate() {
             await fetch('/api/calibrate', { method: 'POST' });
-            alert("Calibration lancée... Ne faites pas de bruit.");
-        }
-
-        async function loadLocalSounds() {
-            const res = await fetch('/api/sounds');
-            const files = await res.json();
-            const list = document.getElementById('local-list');
-            list.innerHTML = files.map(f => `
-                <div class="flex justify-between items-center p-3 bg-slate-900/30 rounded-2xl border border-slate-800 hover:border-blue-500/50 transition-all">
-                    <span class="text-sm truncate w-3/4">${f}</span>
-                    <span class="text-[10px] text-slate-600 font-bold uppercase">Ready</span>
-                </div>
-            `).join('');
+            notify("Calibration lancée...");
         }
 
         async function searchMeme() {
             const q = document.getElementById('search-query').value;
             if(!q) return;
-            const res = await fetch(`/api/search?q=${q}`);
-            const data = await res.json();
             const results = document.getElementById('search-results');
-            
-            if(!data.results || data.results.length === 0) {
-                results.innerHTML = "<p class='text-center py-10 text-slate-600'>Aucun résultat trouvé.</p>";
-                return;
-            }
-
-            results.innerHTML = data.results.map(m => `
-                <div class="flex justify-between items-center p-4 bg-slate-900 rounded-2xl border border-slate-800 hover:border-purple-500/50 transition-all group">
-                    <div class="flex flex-col">
-                        <span class="text-sm font-bold truncate">${m.name}</span>
-                        <span class="text-[10px] text-slate-500">${m.category || 'Meme'}</span>
+            results.innerHTML = "<p class='text-center py-10 animate-pulse'>Recherche...</p>";
+            try {
+                const res = await fetch(`/api/search?q=${q}`);
+                const data = await res.json();
+                if(!data.results || data.results.length === 0) {
+                    results.innerHTML = "<p class='text-center py-10 text-slate-600'>Aucun résultat.</p>";
+                    return;
+                }
+                results.innerHTML = data.results.map(m => `
+                    <div class="flex justify-between items-center p-4 bg-slate-900 rounded-2xl border border-slate-800 hover:border-purple-500/50 transition-all group">
+                        <div class="flex flex-col">
+                            <span class="text-sm font-bold truncate">${m.name}</span>
+                        </div>
+                        <button onclick="importSound('${m.sound}', '${m.name}')" class="px-4 py-2 bg-purple-600/10 text-purple-400 group-hover:bg-purple-600 group-hover:text-white rounded-xl text-xs font-bold transition-all">AJOUTER</button>
                     </div>
-                    <button onclick="importSound('${m.sound}', '${m.name}')" class="px-4 py-2 bg-purple-600/10 text-purple-400 group-hover:bg-purple-600 group-hover:text-white rounded-xl text-xs font-bold transition-all">AJOUTER</button>
-                </div>
-            `).join('');
+                `).join('');
+            } catch(e) { notify("Erreur recherche", "error"); }
         }
 
         async function importSound(url, name) {
+            notify(`Importation de ${name}...`);
             const res = await fetch('/api/import', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ url, name: name + ".mp3" })
             });
             const data = await res.json();
-            if(data.status === "imported") alert(`${name} ajouté à la bibliothèque !`);
-            loadLocalSounds();
+            if(data.status === "imported") {
+                notify("Importé avec succès !");
+                if(currentTab === 'library') loadLocalSounds();
+            }
         }
 
         async function uploadSound(input) {
@@ -380,8 +439,9 @@
             if(!file) return;
             const formData = new FormData();
             formData.append('file', file);
+            notify("Envoi du fichier...");
             await fetch('/api/upload', { method: 'POST', body: formData });
-            alert("Son envoyé avec succès !");
+            notify("Téléversé !");
             loadLocalSounds();
         }
 
@@ -389,23 +449,24 @@
             document.body.style.filter = document.body.style.filter === 'brightness(0.1)' ? 'none' : 'brightness(0.1)';
         }
 
-        // Particle Juice
+        // Particles
         const canvas = document.getElementById('particles');
         const pctx = canvas.getContext('2d');
         canvas.width = window.innerWidth; canvas.height = window.innerHeight;
         let pArr = [];
-        function createParticles() {
-            const colors = ['#38bdf8', '#818cf8', '#f472b6', '#fbbf24'];
-            for(let i=0; i<40; i++) pArr.push({
+        function createParticles(combo = 1) {
+            const count = 30 + (combo * 10);
+            const colors = ['#38bdf8', '#818cf8', '#f472b6', '#fbbf24', '#f87171'];
+            for(let i=0; i<count; i++) pArr.push({
                 x: window.innerWidth/2, y: window.innerHeight/2,
-                vx: (Math.random()-0.5)*25, vy: (Math.random()-0.5)*25,
-                size: Math.random()*10+2, color: colors[Math.floor(Math.random()*colors.length)], life: 1
+                vx: (Math.random()-0.5)*(20 + combo*2), vy: (Math.random()-0.5)*(20 + combo*2),
+                size: Math.random()*(8 + combo) + 2, color: colors[Math.floor(Math.random()*colors.length)], life: 1
             });
         }
         function updateP() {
             pctx.clearRect(0,0,canvas.width,canvas.height);
             pArr.forEach((p,i) => {
-                p.x+=p.vx; p.y+=p.vy; p.life-=0.02;
+                p.x+=p.vx; p.y+=p.vy; p.life-=0.015;
                 if(p.life<=0) pArr.splice(i,1);
                 pctx.fillStyle=p.color; pctx.globalAlpha=p.life;
                 pctx.beginPath(); pctx.arc(p.x,p.y,p.size,0,Math.PI*2); pctx.fill();
